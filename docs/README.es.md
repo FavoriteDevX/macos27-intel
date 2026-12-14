@@ -45,7 +45,7 @@ Son límites estrictos de la pila de emulación, no de estos scripts. El paso 1 
 |---|---|
 | **Linux** x86-64 nativo, no WSL2 | WSL2 tiene un kernel más antiguo, ningún `/dev/udmabuf` utilizable y solo la capa Vulkan D3D12 de Mesa |
 | **Kernel Linux 7.2 o posterior** | Antes de 7.2 el kernel crea un udmabuf defectuoso sobre páginas grandes y reims-vgpu se niega a arrancar. Fedora y Arch/CachyOS ya traen 7.2+. Ubuntu y Debian necesitan un kernel mainline |
-| **GPU con driver Vulkan** (AMD RADV, Intel ANV, NVIDIA propietario) | El dispositivo de vídeo del invitado renderiza en la GPU del anfitrión. Un renderizador por CPU (llvmpipe) se rechaza |
+| **GPU con driver Vulkan** (AMD RADV, Intel ANV, NVIDIA propietario) | El dispositivo de vídeo del invitado renderiza en la GPU del anfitrión. reims-vgpu solo recurre a un renderizador por CPU (llvmpipe) si no hay GPU, y entonces tu CPU emula el invitado y además dibuja su pantalla; por eso el paso 1 se detiene ahí, salvo que uses `--allow-cpu-vulkan` |
 | `/dev/udmabuf` con lectura y escritura para tu usuario | La memoria del invitado llega a la GPU a través de él. El paso 1 ofrece el módulo, la regla udev y el grupo |
 | Mínimo 12 GB de RAM, recomendado 16 GB+ | En las pruebas del proyecto original el invitado recibe 8 GiB, y el anfitrión llegó a 13,5 GiB |
 | Mínimo 4 hilos de CPU, recomendado 8+ | TCG traduce cada instrucción del invitado |
@@ -136,6 +136,7 @@ macOS 27 ahí hasta ahora viene de un colaborador.
 | Paso 1: `cannot open /dev/udmabuf` | Acepta la regla udev y el grupo propuestos, y vuelve a iniciar sesión |
 | Falla el paso 2 | Lee el final de `build/logs/reims-install-ctl.log`; vuelve a ejecutarlo, se reutiliza lo ya compilado |
 | El primer arranque agota el tiempo | Usa `./4_launch_vm.sh --first-boot-timeout 240` en CPU lentas y revisa `build/install/bin/reims-ctl logs macos27 --serial` |
+| `reims-ctl doctor` muestra `FAIL /dev/kvm` | Es normal antes del paso 3: sin VM, doctor comprueba para una VM x86-64, que necesita KVM. La VM arm64 de macOS corre en TCG y no usa `/dev/kvm` |
 | Cualquier otra cosa | `build/install/bin/reims-ctl doctor` comprueba el anfitrión y la instalación |
 
 ## Aspectos legales

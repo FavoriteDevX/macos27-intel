@@ -47,7 +47,7 @@ Zeile.
 |---|---|
 | Natives x86-64-**Linux**, kein WSL2 | WSL2 hat einen älteren Kernel, kein nutzbares `/dev/udmabuf` und nur Mesas D3D12-Vulkan-Schicht |
 | **Linux-Kernel 7.2 oder neuer** | Vor 7.2 baut der Kernel ein fehlerhaftes udmabuf über große Seiten, und reims-vgpu verweigert den Start. Fedora und Arch/CachyOS liefern 7.2+. Ubuntu und Debian brauchen einen Mainline-Kernel |
-| **GPU mit Vulkan-Treiber** (AMD RADV, Intel ANV, NVIDIA proprietär) | Das Grafikgerät des Gastes rendert auf der Host-GPU. Ein CPU-Renderer (llvmpipe) wird abgelehnt |
+| **GPU mit Vulkan-Treiber** (AMD RADV, Intel ANV, NVIDIA proprietär) | Das Grafikgerät des Gastes rendert auf der Host-GPU. reims-vgpu weicht nur ohne GPU auf einen CPU-Renderer (llvmpipe) aus; dann emuliert deine CPU den Gast und zeichnet zugleich sein Bild. Deshalb stoppt Schritt 1 dort, außer du gibst `--allow-cpu-vulkan` an |
 | `/dev/udmabuf` für dich les- und schreibbar | Darüber erreicht der Gastspeicher die GPU. Schritt 1 bietet Modul, udev-Regel und Gruppe an |
 | Mindestens 12 GB RAM, empfohlen 16 GB+ | In den Tests des Originalprojekts bekommt der Gast 8 GiB, der Host erreichte 13,5 GiB |
 | Mindestens 4 CPU-Threads, empfohlen 8+ | TCG übersetzt jeden Befehl des Gastes |
@@ -139,6 +139,7 @@ einzige Bericht über macOS 27 dort stammt von einem Mitwirkenden.
 | Schritt 1: `cannot open /dev/udmabuf` | Nimm die angebotene udev-Regel und Gruppe an, dann ab- und wieder anmelden |
 | Schritt 2 schlägt fehl | Lies das Ende von `build/logs/reims-install-ctl.log`; starte erneut, Fertiges wird wiederverwendet |
 | Der erste Start läuft in eine Zeitüberschreitung | Nutze `./4_launch_vm.sh --first-boot-timeout 240` auf langsamen CPUs und prüfe `build/install/bin/reims-ctl logs macos27 --serial` |
+| `reims-ctl doctor` zeigt `FAIL /dev/kvm` | Vor Schritt 3 normal: Ohne VM prüft doctor für eine x86-64-VM, die KVM braucht. Die arm64-VM mit macOS läuft unter TCG und nutzt `/dev/kvm` nicht |
 | Alles andere | `build/install/bin/reims-ctl doctor` prüft Host und Installation |
 
 ## Rechtliches

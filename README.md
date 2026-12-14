@@ -49,7 +49,7 @@ These are hard limits of the emulator stack, not of these scripts. Step 1 checks
 |---|---|
 | x86-64 **Linux**, native, not WSL2 | WSL2 has an older kernel, no usable `/dev/udmabuf` and only Mesa's D3D12 Vulkan layer |
 | **Linux kernel 7.2 or later** | Before 7.2 the kernel builds a broken udmabuf over huge pages, and reims-vgpu refuses to start. Fedora and Arch/CachyOS ship 7.2+. Ubuntu and Debian need a mainline kernel |
-| A **GPU with a Vulkan driver** (AMD RADV, Intel ANV, NVIDIA proprietary) | The guest's display device renders on the host GPU. A CPU renderer (llvmpipe) is refused |
+| A **GPU with a Vulkan driver** (AMD RADV, Intel ANV, NVIDIA proprietary) | The guest's display device renders on the host GPU. reims-vgpu falls back to a CPU renderer (llvmpipe) only when there is no GPU, and then your CPU both emulates the guest and draws its screen, so step 1 stops there unless you pass `--allow-cpu-vulkan` |
 | `/dev/udmabuf` readable and writable by you | Guest memory reaches the GPU through it. Step 1 offers the module, udev rule and group |
 | 12 GB RAM minimum, 16 GB+ recommended | The guest gets 8 GiB in upstream's tests. Their host peaked at 13.5 GiB |
 | 4 CPU threads minimum, 8+ recommended | TCG translates every guest instruction |
@@ -137,6 +137,7 @@ Linux's, and the only report of macOS 27 there so far comes from one contributor
 | Step 1: `cannot open /dev/udmabuf` | Accept the udev rule and group offered, then log out and back in |
 | Step 2 fails | Read the last lines of `build/logs/reims-install-ctl.log`; rerun, as finished parts are reused |
 | First boot times out | Use `./4_launch_vm.sh --first-boot-timeout 240` on slow CPUs, and check `build/install/bin/reims-ctl logs macos27 --serial` |
+| `reims-ctl doctor` shows `FAIL /dev/kvm` | Expected before step 3: with no VM yet, doctor checks for an x86-64 VM, which needs KVM. The arm64 macOS VM runs on TCG and does not use `/dev/kvm` |
 | Anything else | `build/install/bin/reims-ctl doctor` checks the host and the install |
 
 ## Legal

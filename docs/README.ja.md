@@ -46,7 +46,7 @@ cd macos27-intel
 |---|---|
 | ネイティブの x86-64 **Linux** (WSL2 は不可) | WSL2 はカーネルが古く、使える `/dev/udmabuf` がなく、Mesa の D3D12 Vulkan レイヤーしかありません |
 | **Linux カーネル 7.2 以降** | 7.2 より前のカーネルは大きなページ上に不正な udmabuf を作るため、reims-vgpu が起動を拒否します。Fedora と Arch/CachyOS は 7.2 以降を提供しています。Ubuntu と Debian では mainline カーネルが必要です |
-| **Vulkan ドライバーのある GPU** (AMD RADV、Intel ANV、NVIDIA プロプライエタリ) | ゲストのグラフィックデバイスはホストの GPU で描画します。CPU レンダラー (llvmpipe) は拒否されます |
+| **Vulkan ドライバーのある GPU** (AMD RADV、Intel ANV、NVIDIA プロプライエタリ) | ゲストのグラフィックデバイスはホストの GPU で描画します。reims-vgpu が CPU レンダラー (llvmpipe) を使うのは GPU がない場合だけで、そのときは CPU がゲストのエミュレーションと画面描画を両方こなします。そのためステップ 1 は、`--allow-cpu-vulkan` を付けない限りそこで停止します |
 | 自分のユーザーで読み書きできる `/dev/udmabuf` | ゲストのメモリはこれを通じて GPU に渡ります。ステップ 1 がモジュール、udev ルール、グループの設定を提案します |
 | RAM 最低 12 GB、推奨 16 GB 以上 | 元のプロジェクトのテストでは、ゲストに 8 GiB を割り当て、ホストの使用量は最大 13.5 GiB でした |
 | CPU スレッド最低 4、推奨 8 以上 | TCG はゲストの命令を 1 つずつ変換します |
@@ -137,6 +137,7 @@ PowerShell コマンドを案内しています:
 | ステップ 1: `cannot open /dev/udmabuf` | 提案された udev ルールとグループ設定を受け入れ、ログアウトして再ログインします |
 | ステップ 2 が失敗する | `build/logs/reims-install-ctl.log` の末尾を読みます。再実行すると、ビルド済みの部分は再利用されます |
 | 初回起動がタイムアウトする | 遅い CPU では `./4_launch_vm.sh --first-boot-timeout 240` を使い、`build/install/bin/reims-ctl logs macos27 --serial` を確認します |
+| `reims-ctl doctor` に `FAIL /dev/kvm` と出る | ステップ 3 の前なら正常です。VM がまだないと、doctor は KVM が必要な x86-64 VM を前提に確認します。arm64 の macOS VM は TCG で動き、`/dev/kvm` を使いません |
 | その他 | `build/install/bin/reims-ctl doctor` がホストとインストール状態を確認します |
 
 ## 法的事項

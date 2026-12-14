@@ -46,7 +46,7 @@ cd macos27-intel
 |---|---|
 | 네이티브 x86-64 **Linux** (WSL2 불가) | WSL2는 커널이 더 오래되었고, 쓸 수 있는 `/dev/udmabuf`가 없으며, Mesa의 D3D12 Vulkan 계층만 제공합니다 |
 | **Linux 커널 7.2 이상** | 7.2 이전 커널은 큰 페이지 위에 잘못된 udmabuf를 만들기 때문에 reims-vgpu가 시작을 거부합니다. Fedora와 Arch/CachyOS는 7.2 이상을 제공하고, Ubuntu와 Debian은 mainline 커널이 필요합니다 |
-| **Vulkan 드라이버가 있는 GPU** (AMD RADV, Intel ANV, NVIDIA 독점 드라이버) | 게스트의 그래픽 장치가 호스트 GPU에서 렌더링합니다. CPU 렌더러(llvmpipe)는 거부됩니다 |
+| **Vulkan 드라이버가 있는 GPU** (AMD RADV, Intel ANV, NVIDIA 독점 드라이버) | 게스트의 그래픽 장치가 호스트 GPU에서 렌더링합니다. reims-vgpu는 GPU가 없을 때만 CPU 렌더러(llvmpipe)를 사용하며, 그러면 CPU가 게스트 에뮬레이션과 화면 그리기를 모두 맡습니다. 그래서 `--allow-cpu-vulkan`을 주지 않으면 1단계가 여기서 멈춥니다 |
 | 사용자 계정으로 읽고 쓸 수 있는 `/dev/udmabuf` | 게스트 메모리가 이 장치를 통해 GPU에 전달됩니다. 1단계에서 모듈, udev 규칙, 그룹 설정을 제안합니다 |
 | RAM 최소 12 GB, 권장 16 GB 이상 | 원본 프로젝트 테스트에서 게스트에 8 GiB를 주었고 호스트 사용량은 최대 13.5 GiB였습니다 |
 | CPU 스레드 최소 4개, 권장 8개 이상 | TCG가 게스트 명령어를 하나하나 번역합니다 |
@@ -133,6 +133,7 @@ Windows 지원은 Linux보다 최근에 추가되었고, Windows에서 macOS 27�
 | 1단계: `cannot open /dev/udmabuf` | 제안된 udev 규칙과 그룹 설정을 수락한 뒤 로그아웃했다가 다시 로그인하세요 |
 | 2단계 실패 | `build/logs/reims-install-ctl.log`의 끝부분을 읽어 보세요. 다시 실행하면 이미 빌드된 부분은 재사용됩니다 |
 | 첫 부팅 시간 초과 | 느린 CPU에서는 `./4_launch_vm.sh --first-boot-timeout 240`을 사용하고, `build/install/bin/reims-ctl logs macos27 --serial`을 확인하세요 |
+| `reims-ctl doctor`에 `FAIL /dev/kvm`이 표시됨 | 3단계 전에는 정상입니다. VM이 아직 없으면 doctor는 KVM이 필요한 x86-64 VM을 기준으로 검사합니다. arm64 macOS VM은 TCG로 실행되며 `/dev/kvm`을 쓰지 않습니다 |
 | 그 밖의 문제 | `build/install/bin/reims-ctl doctor`가 호스트와 설치 상태를 검사합니다 |
 
 ## 법적 고지

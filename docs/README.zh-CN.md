@@ -44,7 +44,7 @@ cd macos27-intel
 |---|---|
 | 原生 x86-64 **Linux**，不支持 WSL2 | WSL2 内核较旧，没有可用的 `/dev/udmabuf`，并且只有 Mesa 的 D3D12 Vulkan 层 |
 | **Linux 内核 7.2 或更新** | 7.2 之前的内核会在大页上生成有缺陷的 udmabuf，reims-vgpu 会拒绝启动。Fedora 和 Arch/CachyOS 已提供 7.2 以上版本；Ubuntu 和 Debian 需要 mainline 内核 |
-| **带 Vulkan 驱动的显卡** (AMD RADV、Intel ANV、NVIDIA 专有驱动) | 客户机的图形设备在主机显卡上渲染。CPU 渲染器 (llvmpipe) 会被拒绝 |
+| **带 Vulkan 驱动的显卡** (AMD RADV、Intel ANV、NVIDIA 专有驱动) | 客户机的图形设备在主机显卡上渲染。只有在没有显卡时，reims-vgpu 才会退回到 CPU 渲染器 (llvmpipe)，此时 CPU 既要模拟客户机又要绘制画面，所以除非加上 `--allow-cpu-vulkan`，第 1 步会在这里停止 |
 | 当前用户可读写的 `/dev/udmabuf` | 客户机内存通过它传给显卡。第 1 步会提供模块、udev 规则和用户组的设置 |
 | 内存至少 12 GB，建议 16 GB 以上 | 在原项目的测试中，客户机分配 8 GiB，主机峰值达到 13.5 GiB |
 | CPU 线程至少 4 个，建议 8 个以上 | TCG 会逐条翻译客户机指令 |
@@ -126,6 +126,7 @@ Linux 更新，目前在 Windows 上运行 macOS 27 的报告只来自一位贡�
 | 第 1 步：`cannot open /dev/udmabuf` | 接受建议的 udev 规则和用户组设置，然后注销并重新登录 |
 | 第 2 步失败 | 查看 `build/logs/reims-install-ctl.log` 的末尾；重新运行即可，已编译的部分会被复用 |
 | 首次启动超时 | 在较慢的 CPU 上使用 `./4_launch_vm.sh --first-boot-timeout 240`，并查看 `build/install/bin/reims-ctl logs macos27 --serial` |
+| `reims-ctl doctor` 显示 `FAIL /dev/kvm` | 在第 3 步之前属于正常：还没有虚拟机时，doctor 按需要 KVM 的 x86-64 虚拟机来检查。arm64 的 macOS 虚拟机运行在 TCG 上，不使用 `/dev/kvm` |
 | 其他问题 | `build/install/bin/reims-ctl doctor` 会检查主机和安装情况 |
 
 ## 法律声明

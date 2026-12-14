@@ -47,7 +47,7 @@ ogni riga.
 |---|---|
 | **Linux** x86-64 nativo, non WSL2 | WSL2 ha un kernel più vecchio, nessun `/dev/udmabuf` utilizzabile e solo il livello Vulkan D3D12 di Mesa |
 | **Kernel Linux 7.2 o successivo** | Prima della 7.2 il kernel crea un udmabuf difettoso sulle pagine grandi e reims-vgpu si rifiuta di partire. Fedora e Arch/CachyOS includono la 7.2+. Ubuntu e Debian richiedono un kernel mainline |
-| **GPU con driver Vulkan** (AMD RADV, Intel ANV, NVIDIA proprietario) | Il dispositivo grafico del guest esegue il rendering sulla GPU dell'host. Un renderer su CPU (llvmpipe) viene rifiutato |
+| **GPU con driver Vulkan** (AMD RADV, Intel ANV, NVIDIA proprietario) | Il dispositivo grafico del guest esegue il rendering sulla GPU dell'host. reims-vgpu ripiega su un renderer su CPU (llvmpipe) solo se non c'è una GPU, e allora la CPU emula il guest e ne disegna anche lo schermo; per questo il passo 1 si ferma lì, a meno che tu non usi `--allow-cpu-vulkan` |
 | `/dev/udmabuf` leggibile e scrivibile dal tuo utente | La memoria del guest raggiunge la GPU attraverso di esso. Il passo 1 propone il modulo, la regola udev e il gruppo |
 | Minimo 12 GB di RAM, consigliati 16 GB+ | Nei test del progetto originale il guest riceve 8 GiB e l'host è arrivato a 13,5 GiB |
 | Minimo 4 thread di CPU, consigliati 8+ | TCG traduce ogni istruzione del guest |
@@ -138,6 +138,7 @@ macOS 27 lì finora viene da un contributore.
 | Passo 1: `cannot open /dev/udmabuf` | Accetta la regola udev e il gruppo proposti, poi esci e rientra nella sessione |
 | Il passo 2 fallisce | Leggi la fine di `build/logs/reims-install-ctl.log`; rilancialo, ciò che è già compilato viene riutilizzato |
 | Il primo avvio va in timeout | Usa `./4_launch_vm.sh --first-boot-timeout 240` su CPU lente e controlla `build/install/bin/reims-ctl logs macos27 --serial` |
+| `reims-ctl doctor` mostra `FAIL /dev/kvm` | Normale prima del passo 3: senza VM, doctor controlla per una VM x86-64, che richiede KVM. La VM arm64 di macOS gira sotto TCG e non usa `/dev/kvm` |
 | Qualsiasi altra cosa | `build/install/bin/reims-ctl doctor` controlla l'host e l'installazione |
 
 ## Note legali
