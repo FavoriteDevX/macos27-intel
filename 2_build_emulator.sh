@@ -4,19 +4,23 @@
 # usage: ./2_build_emulator.sh [--yes] [--jobs N] [--skip-ambrosia-source]
 #   --yes                   let reims-vgpu's installer install missing packages without asking
 #   --jobs N                parallel compile jobs (default: nproc)
-#   --skip-ambrosia-source  do not rebuild Ambrosia from source (reims-ctl then downloads
-#                           the official release, which it verifies by SHA-256)
+#   --skip-ambrosia-source  do not rebuild Ambrosia from source; download the official
+#                           release instead (verified by SHA-256 either way)
 #
 # What it builds, all inside this project (nothing in ~/.local):
-#   1. reims-vgpu at REIMS_REV (build/src/reims-vgpu) with its own installer,
-#      scripts/install-ctl.sh, which builds:
+#   1. Clones reims-vgpu at REIMS_REV (build/src/reims-vgpu).
+#   2. Ambrosia (the arm64 boot firmware that replaces AVPBooter/iBoot) at AMBROSIA_REV,
+#      from source, checked byte-identical to the release reims-ctl pins, and put where
+#      reims-ctl keeps it (data/reims-ctl/ambrosia). If the source build fails or differs,
+#      the official release zip is downloaded with curl and checked by SHA-256 instead.
+#   3. reims-vgpu's own installer, scripts/install-ctl.sh, which builds:
 #        - the reims-vgpu graphics library on Vulkan (+ metal2vulkan, fetched by cargo)
 #        - QEMU from steelbrain/qemu-reims-vgpu (vendor/qemu) with TCG, the vmapple
 #          machine and the reims-graphics-pci device -> data/reims-ctl/qemu/current/bin
 #        - reims-ctl and reims-restore -> build/install/bin
-#   2. Ambrosia (the arm64 boot firmware that replaces AVPBooter/iBoot) at AMBROSIA_REV,
-#      from source, and checks it is byte-identical to the release reims-ctl pins.
-#   3. Verifies the products and writes build/build-info.txt.
+#   4. Verifies the products and writes build/build-info.txt.
+#
+# Run it again after a failure: finished parts are reused.
 #
 # Disk: ~10 GiB in build/ and data/, plus ~3 GiB of Rust toolchains in ~/.rustup.
 # Time: 20-90 minutes depending on the CPU.
@@ -82,9 +86,82 @@ START=$(date +%s)
 REIMS_SRC="$SRC_DIR/reims-vgpu"
 AMBROSIA_SRC="$SRC_DIR/ambrosia"
 
-# --- 1. reims-vgpu: library, QEMU (vmapple + TCG + reims-graphics-pci), reims-ctl, reims-restore
-headline "1/3 reims-vgpu, QEMU, reims-ctl and reims-restore"
+# --- 1. Sources ---------------------------------------------------------------------------
+headline "1/4 Sources at pinned commits"
 clone_at "$REIMS_REPO" "$REIMS_SRC" "$REIMS_REV"
+AMBROSIA_RS="$REIMS_SRC/crates/reims-ctl/src/ambrosia.rs"
+AMB_VERSION=$(sed -n 's/^pub const VERSION: &str = "\(.*\)";/\1/p' "$AMBROSIA_RS")
+AMB_SHA=$(sed -n 's/^pub const IMAGE_SHA256: &str = "\([0-9a-f]*\)";/\1/p' "$AMBROSIA_RS")
+AMB_ZIP_SHA=$(sed -n 's/^pub const ZIP_SHA256: &str = "\([0-9a-f]*\)";/\1/p' "$AMBROSIA_RS")
+[[ -n $AMB_VERSION && -n $AMB_SHA && -n $AMB_ZIP_SHA ]] ||
+  die "could not read Ambrosia's pinned release from $AMBROSIA_RS"
+AMB_DEST="$DATA_DIR/reims-ctl/ambrosia/ambrosia-$AMB_VERSION.bin"
+
+# --- 2. Ambrosia, put in place before the installer --------------------------------------
+# reims-ctl's install downloads Ambrosia with its own TLS roots, which fails behind proxies
+# that re-sign HTTPS (corporate networks, sandboxes). It skips the download when the image
+# with the pinned SHA-256 is already in place, so it is put there first.
+headline "2/4 Ambrosia boot firmware"
+amb_in_place() {
+  [[ -f $AMB_DEST && $(sha256sum < "$AMB_DEST" | cut -d' ' -f1) == "$AMB_SHA" ]]
+}
+amb_install() { # amb_install FILE: FILE has the pinned SHA-256; put it in place atomically
+  mkdir -p "$(dirname "$AMB_DEST")"
+  cp "$1" "$AMB_DEST.tmp"
+  mv -f "$AMB_DEST.tmp" "$AMB_DEST"
+}
+AMB_STATUS=
+if amb_in_place; then
+  AMB_STATUS="release $AMB_VERSION already in place ($AMB_SHA)"
+  ok "Ambrosia $AMB_VERSION is already in place"
+fi
+if [[ -z $AMB_STATUS ]] && ((BUILD_AMBROSIA)); then
+  clone_at "$AMBROSIA_REPO" "$AMBROSIA_SRC" "$AMBROSIA_REV"
+  built="$AMBROSIA_SRC/target/ambrosia.bin"
+  # Its Makefile reads the ELF from its own target/, so the shared CARGO_TARGET_DIR is not used.
+  if (export CARGO_TARGET_DIR="$AMBROSIA_SRC/target" && run_logged ambrosia-image make -C "$AMBROSIA_SRC" image) &&
+    [[ -f $built ]]; then
+    got=$(sha256sum < "$built" | cut -d' ' -f1)
+    if [[ $got == "$AMB_SHA" ]]; then
+      amb_install "$built"
+      AMB_STATUS="built from source, byte-identical to release $AMB_VERSION ($got)"
+      ok "Ambrosia $AMB_VERSION rebuilt from source is byte-identical to the pinned release"
+    else
+      warn "Ambrosia built from source differs from release $AMB_VERSION ($got, not $AMB_SHA); using the release"
+    fi
+  else
+    warn "Ambrosia's source build failed (see $LOG_DIR/ambrosia-image.log); using the release"
+  fi
+fi
+if [[ -z $AMB_STATUS ]]; then
+  url="https://github.com/steelbrain/ambrosia/releases/download/v$AMB_VERSION/ambrosia-$AMB_VERSION.zip"
+  zip="$BUILD_DIR/cache/ambrosia-$AMB_VERSION.zip"
+  mkdir -p "$BUILD_DIR/cache"
+  log "downloading $url"
+  if curl -fsSL --retry 3 -o "$zip.part" "$url" &&
+    [[ $(sha256sum < "$zip.part" | cut -d' ' -f1) == "$AMB_ZIP_SHA" ]]; then
+    mv -f "$zip.part" "$zip"
+    if python3 -I - "$zip" "ambrosia-$AMB_VERSION/ambrosia.bin" "$zip.bin" << 'PY' &&
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as z, open(sys.argv[3], "wb") as out:
+    out.write(z.read(sys.argv[2]))
+PY
+      [[ $(sha256sum < "$zip.bin" | cut -d' ' -f1) == "$AMB_SHA" ]]; then
+      amb_install "$zip.bin"
+      AMB_STATUS="official release $AMB_VERSION, SHA-256 checked ($AMB_SHA)"
+      ok "Ambrosia $AMB_VERSION downloaded and checked"
+    fi
+    rm -f "$zip.bin"
+  else
+    rm -f "$zip.part"
+  fi
+fi
+if [[ -z $AMB_STATUS ]]; then
+  warn "Ambrosia is not in place yet; reims-ctl's installer will try to download it itself"
+fi
+
+# --- 3. reims-vgpu: library, QEMU (vmapple + TCG + reims-graphics-pci), reims-ctl, reims-restore
+headline "3/4 reims-vgpu, QEMU, reims-ctl and reims-restore"
 install_args=()
 ((ASSUME_YES)) && install_args+=(--yes)
 LOGFILE="$LOG_DIR/reims-install-ctl.log"
@@ -101,36 +178,11 @@ QEMU_BIN="$DATA_DIR/reims-ctl/qemu/current/bin/qemu-system-aarch64"
 [[ -x $QEMU_BIN ]] || die "the installer left no $QEMU_BIN"
 [[ -x $REIMS_CTL ]] || die "the installer left no $REIMS_CTL"
 [[ -x $REIMS_RESTORE ]] || die "the installer left no $REIMS_RESTORE"
+amb_in_place || die "Ambrosia $AMB_VERSION is not at $AMB_DEST; the VM cannot boot without it"
+[[ -n $AMB_STATUS ]] || AMB_STATUS="downloaded by reims-ctl's installer ($AMB_SHA)"
 
-# --- 2. Ambrosia from source, compared with the release reims-ctl pins ------------
-headline "2/3 Ambrosia boot firmware"
-AMBROSIA_RS="$REIMS_SRC/crates/reims-ctl/src/ambrosia.rs"
-AMB_VERSION=$(sed -n 's/^pub const VERSION: &str = "\(.*\)";/\1/p' "$AMBROSIA_RS")
-AMB_SHA=$(sed -n 's/^pub const IMAGE_SHA256: &str = "\([0-9a-f]*\)";/\1/p' "$AMBROSIA_RS")
-[[ -n $AMB_VERSION && -n $AMB_SHA ]] || die "could not read Ambrosia's pinned version from $AMBROSIA_RS"
-AMB_DEST="$DATA_DIR/reims-ctl/ambrosia/ambrosia-$AMB_VERSION.bin"
-AMB_STATUS="not built (reims-ctl downloads release $AMB_VERSION and checks its SHA-256)"
-if ((BUILD_AMBROSIA)); then
-  clone_at "$AMBROSIA_REPO" "$AMBROSIA_SRC" "$AMBROSIA_REV"
-  run_logged ambrosia-image make -C "$AMBROSIA_SRC" image
-  built="$AMBROSIA_SRC/target/ambrosia.bin"
-  [[ -f $built ]] || die "Ambrosia's build left no $built"
-  got=$(sha256sum "$built" | cut -d' ' -f1)
-  if [[ $got == "$AMB_SHA" ]]; then
-    mkdir -p "$(dirname "$AMB_DEST")"
-    cp "$built" "$AMB_DEST"
-    AMB_STATUS="built from source, identical to release $AMB_VERSION ($got)"
-    ok "Ambrosia $AMB_VERSION rebuilt from source is byte-identical to the pinned release"
-  else
-    AMB_STATUS="built from source but differs from release $AMB_VERSION ($got != $AMB_SHA); reims-ctl uses the official release"
-    warn "$AMB_STATUS"
-  fi
-else
-  log "skipping Ambrosia source build"
-fi
-
-# --- 3. Verify the products ------------------------------------------------------------
-headline "3/3 Verification"
+# --- 4. Verify the products ------------------------------------------------------------
+headline "4/4 Verification"
 # Captured first: `qemu | grep -q` under pipefail fails when grep exits early.
 machines=$("$QEMU_BIN" -machine help)
 accels=$("$QEMU_BIN" -accel help)

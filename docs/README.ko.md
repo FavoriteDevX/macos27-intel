@@ -87,11 +87,13 @@ WSL2와 배포판(apt, dnf, pacman)을 감지합니다. 빌드 패키지, rustup
 `build/host-report.txt`를 작성하고, VM을 막는 문제가 남아 있으면 오류로 종료합니다.
 
 **2. `./2_build_emulator.sh [--yes] [--jobs N]`**
-reims-vgpu를 클론하고, 그 프로젝트의 설치 스크립트 `install-ctl.sh`를 이 프로젝트 안에서
-실행합니다. 이 과정에서 Vulkan 그래픽 라이브러리, QEMU (`vmapple` + TCG +
-`reims-graphics-pci`), `reims-ctl`, `reims-restore`가 빌드됩니다. 이어서 Ambrosia를
-소스에서 빌드하고, VM에 필요한 기능이 QEMU에 모두 있는지 확인합니다. 로그는 `build/logs/`에
-있습니다.
+먼저 Ambrosia를 소스에서 빌드하고, reims-ctl이 고정한 릴리스와 바이트 단위로 같은지
+확인합니다. 실패하면 그 릴리스를 내려받아 SHA-256을 확인합니다. 그다음 reims-vgpu를
+클론하고, 그 프로젝트의 설치 스크립트 `install-ctl.sh`를 이 프로젝트 안에서 실행합니다.
+이 과정에서 Vulkan 그래픽 라이브러리, QEMU (`vmapple` + TCG + `reims-graphics-pci`),
+`reims-ctl`, `reims-restore`가 빌드됩니다. 마지막으로 VM에 필요한 기능이 QEMU에 모두
+있는지 확인합니다. 로그는 `build/logs/`에 있습니다. 중간에 멈추면 다시 실행하세요. 이미
+빌드된 부분은 재사용됩니다.
 
 **3. `./3_prepare_macos.py [--ipsw 경로|latest] [--name macos27] [--disk-gib 80]`**
 IPSW가 완전한 ZIP64 압축 파일인지, `VirtualMac2,1`을 포함한 UniversalMac 이미지인지,

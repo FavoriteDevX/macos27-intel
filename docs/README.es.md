@@ -87,10 +87,13 @@ rustup y un driver Vulkan. Comprueba kernel, GPU, Vulkan, `/dev/udmabuf`, RAM, C
 Escribe `build/host-report.txt` y sale con error mientras algo impida la VM.
 
 **2. `./2_build_emulator.sh [--yes] [--jobs N]`**
-Clona reims-vgpu y ejecuta su propio instalador, `install-ctl.sh`, dentro de este proyecto.
-Así se compilan la biblioteca gráfica Vulkan, QEMU (`vmapple` + TCG + `reims-graphics-pci`),
-`reims-ctl` y `reims-restore`. Después compila Ambrosia desde el código fuente y comprueba
-que QEMU tiene todo lo que necesita la VM. Los registros quedan en `build/logs/`.
+Primero compila Ambrosia desde el código fuente y comprueba que es idéntico, byte a byte, a
+la versión que fija reims-ctl. Si eso falla, descarga esa versión y comprueba su SHA-256.
+Después clona reims-vgpu y ejecuta su propio instalador, `install-ctl.sh`, dentro de este
+proyecto. Así se compilan la biblioteca gráfica Vulkan, QEMU (`vmapple` + TCG +
+`reims-graphics-pci`), `reims-ctl` y `reims-restore`. Al final comprueba que QEMU tiene
+todo lo que necesita la VM. Los registros quedan en `build/logs/`. Si se detiene, ejecútalo
+de nuevo: lo que ya está compilado se reutiliza.
 
 **3. `./3_prepare_macos.py [--ipsw RUTA|latest] [--name macos27] [--disk-gib 80]`**
 Comprueba que el IPSW es un ZIP64 completo, una imagen UniversalMac que incluye

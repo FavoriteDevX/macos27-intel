@@ -88,11 +88,13 @@ Vulkan ドライバーをインストールします。カーネル、GPU、Vulk
 エラーで終了します。
 
 **2. `./2_build_emulator.sh [--yes] [--jobs N]`**
-reims-vgpu をクローンし、そのプロジェクト自身のインストーラー `install-ctl.sh` をこの
-プロジェクト内で実行します。これで Vulkan グラフィックライブラリ、QEMU (`vmapple` + TCG +
-`reims-graphics-pci`)、`reims-ctl`、`reims-restore` がビルドされます。続いて Ambrosia を
-ソースからビルドし、VM に必要な機能が QEMU にそろっているか確認します。ログは `build/logs/`
-にあります。
+まず Ambrosia をソースからビルドし、reims-ctl が固定しているリリースとバイト単位で同一か
+確認します。うまくいかない場合は、そのリリースをダウンロードして SHA-256 を確認します。
+次に reims-vgpu をクローンし、そのプロジェクト自身のインストーラー `install-ctl.sh` を
+このプロジェクト内で実行します。これで Vulkan グラフィックライブラリ、QEMU (`vmapple` +
+TCG + `reims-graphics-pci`)、`reims-ctl`、`reims-restore` がビルドされます。最後に、VM
+に必要な機能が QEMU にそろっているか確認します。ログは `build/logs/` にあります。途中で
+止まった場合は再実行してください。ビルド済みの部分は再利用されます。
 
 **3. `./3_prepare_macos.py [--ipsw パス|latest] [--name macos27] [--disk-gib 80]`**
 IPSW が完全な ZIP64 アーカイブであること、`VirtualMac2,1` を含む UniversalMac イメージである

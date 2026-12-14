@@ -90,10 +90,13 @@ Platte. Schreibt `build/host-report.txt` und endet mit Fehler, solange etwas die
 blockiert.
 
 **2. `./2_build_emulator.sh [--yes] [--jobs N]`**
-Klont reims-vgpu und startet dessen eigenen Installer, `install-ctl.sh`, innerhalb dieses
-Projekts. Dabei entstehen die Vulkan-Grafikbibliothek, QEMU (`vmapple` + TCG +
-`reims-graphics-pci`), `reims-ctl` und `reims-restore`. Danach baut es Ambrosia aus dem
-Quellcode und prüft, ob QEMU alles hat, was die VM braucht. Die Logs liegen in `build/logs/`.
+Zuerst baut es Ambrosia aus dem Quellcode und prüft, ob es Byte für Byte dem Release
+entspricht, das reims-ctl festlegt. Klappt das nicht, lädt es dieses Release herunter und
+prüft dessen SHA-256. Danach klont es reims-vgpu und startet dessen eigenen Installer,
+`install-ctl.sh`, innerhalb dieses Projekts. Dabei entstehen die Vulkan-Grafikbibliothek,
+QEMU (`vmapple` + TCG + `reims-graphics-pci`), `reims-ctl` und `reims-restore`. Zum Schluss
+prüft es, ob QEMU alles hat, was die VM braucht. Die Logs liegen in `build/logs/`. Bricht es
+ab, starte es erneut: Fertiges wird wiederverwendet.
 
 **3. `./3_prepare_macos.py [--ipsw PFAD|latest] [--name macos27] [--disk-gib 80]`**
 Prüft, ob das IPSW ein vollständiges ZIP64-Archiv ist, ein UniversalMac-Image, das

@@ -85,9 +85,11 @@ cd macos27-intel
 只要还有问题阻碍虚拟机运行，就以错误退出。
 
 **2. `./2_build_emulator.sh [--yes] [--jobs N]`**
-克隆 reims-vgpu，并在本项目内运行它自带的安装脚本 `install-ctl.sh`。这会编译 Vulkan 图形库、
-QEMU (`vmapple` + TCG + `reims-graphics-pci`)、`reims-ctl` 和 `reims-restore`。然后从源码
-编译 Ambrosia，并检查 QEMU 是否具备虚拟机所需的一切。日志在 `build/logs/`。
+先从源码编译 Ambrosia，并检查它与 reims-ctl 固定的发布版本逐字节一致；如果失败，就下载该
+发布版本并校验其 SHA-256。然后克隆 reims-vgpu，并在本项目内运行它自带的安装脚本
+`install-ctl.sh`。这会编译 Vulkan 图形库、QEMU (`vmapple` + TCG + `reims-graphics-pci`)、
+`reims-ctl` 和 `reims-restore`。最后检查 QEMU 是否具备虚拟机所需的一切。日志在
+`build/logs/`。如果中途停止，重新运行即可，已编译的部分会被复用。
 
 **3. `./3_prepare_macos.py [--ipsw 路径|latest] [--name macos27] [--disk-gib 80]`**
 检查 IPSW 是否为完整的 ZIP64 压缩包、是否为列出 `VirtualMac2,1` 的 UniversalMac 镜像，以及

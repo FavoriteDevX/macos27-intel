@@ -89,10 +89,13 @@ la RAM, le CPU et le disque. Écrit `build/host-report.txt` et sort en erreur ta
 quelque chose bloque la VM.
 
 **2. `./2_build_emulator.sh [--yes] [--jobs N]`**
-Clone reims-vgpu et lance son propre installateur, `install-ctl.sh`, dans ce projet. Cela
-compile la bibliothèque graphique Vulkan, QEMU (`vmapple` + TCG + `reims-graphics-pci`),
-`reims-ctl` et `reims-restore`. Ensuite il compile Ambrosia depuis les sources et vérifie
-que QEMU a tout ce dont la VM a besoin. Les journaux sont dans `build/logs/`.
+D'abord il compile Ambrosia depuis les sources et vérifie qu'il est identique, octet par
+octet, à la version que fige reims-ctl. En cas d'échec, il télécharge cette version et
+vérifie son SHA-256. Ensuite il clone reims-vgpu et lance son propre installateur,
+`install-ctl.sh`, dans ce projet. Cela compile la bibliothèque graphique Vulkan, QEMU
+(`vmapple` + TCG + `reims-graphics-pci`), `reims-ctl` et `reims-restore`. Enfin il vérifie
+que QEMU a tout ce dont la VM a besoin. Les journaux sont dans `build/logs/`. S'il
+s'arrête, relancez-le : ce qui est déjà compilé est réutilisé.
 
 **3. `./3_prepare_macos.py [--ipsw CHEMIN|latest] [--name macos27] [--disk-gib 80]`**
 Vérifie que l'IPSW est une archive ZIP64 complète, une image UniversalMac qui liste
