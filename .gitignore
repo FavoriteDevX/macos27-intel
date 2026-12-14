@@ -1,0 +1,72 @@
+# ---------------------------------------------------------------------------
+# Strict ignore list: nothing built, downloaded or generated may be committed.
+# Apple's software (IPSWs, disk images, firmware) must never be redistributed,
+# and VM identities (ECID, aux storage) identify your virtual Mac.
+# ---------------------------------------------------------------------------
+
+# Build trees, toolchain caches, logs and reports (2_build_emulator.sh)
+/build/
+/target/
+*.log
+logs/
+
+# Virtual machines, QEMU install, Ambrosia image, downloaded IPSWs (data/)
+/data/
+
+# Apple installers and restore images
+*.ipsw
+*.ipsw.part
+*.dmg
+*.pkg
+*.chunklist
+*.img4
+*.im4p
+*.im4m
+*.shsh2
+UniversalMac_*
+
+# Disk images and VM state
+*.qcow2
+*.img
+*.img.trimmed
+*.raw
+*.iso
+*.vdi
+*.vmdk
+*.vhd
+*.vhdx
+*.pre-eacs
+eacs-tries
+eacs-again
+machine-identifier.bin
+config.cpio
+*.cpio
+vm.toml
+vms.toml
+
+# Firmware blobs
+*.bin
+*.fd
+*.efi
+
+# Compressed archives (IPSWs are zips; release zips are downloaded, not committed)
+*.zip
+*.7z
+*.tar
+*.tar.gz
+*.tgz
+*.xz
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Editors and OS files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~
