@@ -1,0 +1,63 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Bash syntax
+        run: for f in lib/common.sh ./*.sh tests/*.sh; do bash -n "$f"; done
+
+      - name: ShellCheck
+        run: shellcheck -x lib/common.sh ./*.sh tests/*.sh
+
+      - name: Python syntax
+        run: python3 -m py_compile 3_prepare_macos.py tests/*.py
+
+      - name: Executable bits
+        run: |
+          for f in 1_check_and_install_deps.sh 2_build_emulator.sh 3_prepare_macos.py 4_launch_vm.sh tests/test_launch_vm.sh; do
+            test -x "$f" || { echo "$f is not executable"; exit 1; }
+          done
+
+      - name: Unit tests (IPSW validation)
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Integration test (launch and first boot, fake reims-ctl)
+        run: tests/test_launch_vm.sh
+
+      - name: Host check runs and reports (a CI runner has no GPU, so it must fail cleanly)
+        run: |
+          set +e
+          ./1_check_and_install_deps.sh --check-only
+          rc=$?
+          set -e
+          test "$rc" = 1
+          grep -q '^error:' build/host-report.txt
+
+      - name: README language switcher links resolve
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, sys
+          files = [pathlib.Path("README.md"), *sorted(pathlib.Path("docs").glob("README.*.md"))]
+          bad = 0
+          for f in files:
+              text = f.read_text(encoding="utf-8")
+              links = re.findall(r'href="([^"#]*README[^"#]*\.md)"', text)
+              if len(links) != len(files):
+                  print(f"{f}: switcher has {len(links)} links, expected {len(files)}"); bad += 1
+              for link in links:
+                  if not (f.parent / link).is_file():
+                      print(f"{f}: links to missing {link}"); bad += 1
+              if "## MacOS 27 Golden Gate - QEMU Emulator Open-Source" not in text:
+                  print(f"{f}: project title missing"); bad += 1
+          sys.exit(1 if bad else 0)
+          PY
