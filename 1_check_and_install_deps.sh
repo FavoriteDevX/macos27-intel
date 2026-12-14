@@ -206,7 +206,9 @@ fi
 headline "6/8 /dev/udmabuf"
 if [[ ! -e /dev/udmabuf ]]; then
   if ((!CHECK_ONLY)) && confirm "Load the udmabuf kernel module now and at every boot?"; then
-    sudo modprobe udmabuf && echo udmabuf | sudo tee /etc/modules-load.d/udmabuf.conf > /dev/null || true
+    if sudo modprobe udmabuf; then
+      echo udmabuf | sudo tee /etc/modules-load.d/udmabuf.conf > /dev/null || true
+    fi
   fi
 fi
 if [[ ! -e /dev/udmabuf ]]; then
@@ -217,8 +219,11 @@ else
   group=$(stat -c %G /dev/udmabuf)
   if [[ $group == root ]] && ((!CHECK_ONLY)) &&
     confirm "Give /dev/udmabuf to the kvm group with a udev rule and add $(id -un) to kvm?"; then
+    getent group kvm > /dev/null || sudo groupadd --system kvm
     printf 'KERNEL=="udmabuf", GROUP="kvm", MODE="0660"\n' | sudo tee /etc/udev/rules.d/70-udmabuf.rules > /dev/null
-    sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=udmabuf || true
+    if sudo udevadm control --reload-rules; then
+      sudo udevadm trigger --name-match=udmabuf || true
+    fi
     group=kvm
   fi
   if ((!CHECK_ONLY)) && [[ $group != root ]] && confirm "Add $(id -un) to the '$group' group?"; then
