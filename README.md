@@ -22,7 +22,7 @@ laptops. That is sad for us (developers) but guess that finally I reached the go
 </p>
 <!-- LANGS:END -->
 
-Four scripts that take an x86-64 Linux PC from zero to a running **macOS 27 Golden Gate**
+So, basically, this repository is composed by 4 (four) scripts that take an x86-64 Linux PC from zero to a running **macOS 27 Golden Gate**
 virtual machine. QEMU emulates the Apple silicon CPU in software (TCG) on the `vmapple`
 machine. **Ambrosia** is the boot firmware, and **reims-vgpu** draws the screen with your
 GPU through Vulkan.
